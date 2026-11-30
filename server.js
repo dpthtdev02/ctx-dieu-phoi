@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * Server chạy LOCAL (node server.js): phục vụ file tĩnh + các API ở api/_lib/core.js (cùng code với Vercel Functions),
- * dữ liệu lưu trong data/ (xem api/_lib/file-store.js). Trên Vercel không dùng file này — Vercel chạy thư mục api/.
+ * danh sách thiết bị theo dõi lưu trong data/ (xem api/_lib/file-store.js); vị trí đọc từ erp-csdg. Trên Vercel không dùng file này — Vercel chạy thư mục api/.
  */
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { handleApi } = require("./api/_lib/core");
 const { getStore } = require("./api/_lib/store");
-const { APP_KEY, APP_SECRET } = require("./api/_lib/config");
+const { CSDG_URL } = require("./api/_lib/config");
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT) || 8080;
@@ -38,5 +38,5 @@ http.createServer((req, res) => {
   else serveStatic(req, res, url);
 }).listen(PORT, async () => {
   const n = Object.keys(await getStore().getMapping()).length;
-  console.log(`CTX điều phối: http://localhost:${PORT}  (${n} thiết bị cấu hình, webhook ${APP_KEY && APP_SECRET ? "đang bật" : "CHƯA cấu hình APP_KEY/APP_SECRET"})`);
+  console.log(`CTX điều phối: http://localhost:${PORT}  (${n} thiết bị theo dõi, đọc vị trí từ ${CSDG_URL})`);
 });

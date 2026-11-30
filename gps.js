@@ -41,7 +41,7 @@
     return h < 24 ? `${h} giờ trước` : `${Math.round(h / 24)} ngày trước`;
   }
 
-  const state = { devices: [], mapping: {}, serverNow: Date.now(), offset: 0, selected: null, filter: "", hours: 24, error: "", pushEnabled: true, loaded: false };
+  const state = { devices: [], mapping: {}, serverNow: Date.now(), offset: 0, selected: null, filter: "", hours: 24, error: "", sourceReady: true, loaded: false };
   let map = null, cluster = null, trackLayer = null, timer = null, leafletP = null, mapReady = false;
   const markers = new Map(); // deviceCode -> L.Marker
 
@@ -253,10 +253,10 @@
         fetch("/api/gps/mapping").then((r) => r.json()),
         fetch("/api/gps/config").then((r) => r.json()),
       ]);
-      state.devices = dev.devices; state.mapping = mp; state.pushEnabled = cfg.pushEnabled;
+      state.devices = dev.devices; state.mapping = mp; state.sourceReady = cfg.sourceReady;
       state.offset = new Date(dev.serverTime).getTime() - Date.now();
       state.loaded = true;
-      setError(cfg.pushEnabled ? "" : "Webhook chưa bật: đặt IOT_PUSH_APP_KEY và IOT_PUSH_APP_SECRET trong file .env rồi chạy lại server để nhận dữ liệu từ Winstar.");
+      setError(cfg.sourceReady ? "" : "Chưa cấu hình nguồn dữ liệu: đặt CSDG_URL và CSDG_READ_TOKEN trong api/_lib/config.js.");
       const focusedSelect = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("gps-assign");
       if (!focusedSelect) renderList(); // đang mở dropdown gán xe thì không vẽ lại kẻo đóng mất
       drawMarkers(first && !state.selected);
@@ -297,7 +297,7 @@
     if (await putMapping(next, "Không thêm được thiết bị")) { input.value = ""; $("gpsAddXe").value = ""; state.selected = code; renderList(); }
   }
   async function removeDevice(code) {
-    if (!confirm(`Bỏ thiết bị ${code} khỏi danh sách theo dõi?\nBản đồ sẽ không hiển thị thiết bị này và server không lưu thêm dữ liệu của nó.`)) return;
+    if (!confirm(`Bỏ thiết bị ${code} khỏi danh sách theo dõi?\nBản đồ sẽ không còn hiển thị thiết bị này (dữ liệu bên csdg không bị xóa).`)) return;
     const next = { ...state.mapping };
     delete next[code];
     if (state.selected === code) { state.selected = null; if (trackLayer) trackLayer.clearLayers(); $("gpsTrackInfo").textContent = ""; }
