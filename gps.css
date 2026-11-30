@@ -1,0 +1,59 @@
+/* Tab "Theo dõi GPS xe" — dùng biến màu của index.html */
+.gps-stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 16px; }
+.gps-stat { background: #fff; border: 1px solid var(--slate-200); border-radius: var(--radius-lg); padding: 12px 14px; box-shadow: var(--shadow-sm); }
+.gps-stat-label { font-size: 12px; font-weight: 600; color: var(--slate-500); }
+.gps-stat-value { font-size: 26px; font-weight: 800; color: var(--slate-900); line-height: 1.2; }
+.gps-stat-hint { font-size: 11px; color: var(--slate-400); }
+
+.gps-error { margin-bottom: 12px; padding: 10px 14px; background: var(--amber-50); border: 1px solid var(--amber-border); border-radius: var(--radius-md); font-size: 13px; color: var(--slate-700); }
+
+.gps-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px; align-items: start; }
+.gps-side { background: #fff; border: 1px solid var(--slate-200); border-radius: var(--radius-lg); overflow: hidden; display: flex; flex-direction: column; height: calc(100vh - 330px); min-height: 480px; }
+.gps-add { padding: 10px; border-bottom: 1px solid var(--slate-200); background: var(--slate-50); display: grid; gap: 6px; }
+.gps-add-title { font-size: 11px; font-weight: 600; color: var(--slate-500); }
+.gps-add-row { display: flex; gap: 8px; }
+.gps-add-row input, .gps-add select { padding: 7px 10px; border: 1px solid var(--slate-300); border-radius: var(--radius-md); font: inherit; font-size: 13px; background: #fff; min-width: 0; }
+.gps-add-row input { flex: 1; }
+.gps-remove { border: 0; background: none; color: var(--slate-400); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.gps-remove:hover { color: var(--rose-600); }
+.gps-side-tools { padding: 10px; border-bottom: 1px solid var(--slate-200); display: flex; gap: 8px; }
+.gps-side-tools input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--slate-300); border-radius: var(--radius-md); font: inherit; font-size: 13px; }
+#gpsList { overflow-y: auto; flex: 1; }
+.gps-row { padding: 10px 12px; border-bottom: 1px solid var(--slate-100); cursor: pointer; }
+.gps-row:hover { background: var(--slate-50); }
+.gps-row.active { background: var(--primary-orange-light); box-shadow: inset 3px 0 0 var(--primary-orange); }
+.gps-row-top { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.gps-kind { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--slate-500); }
+.gps-alarm { font-size: 11px; font-weight: 700; color: var(--rose-600); background: var(--rose-50); border: 1px solid var(--rose-border); border-radius: 999px; padding: 0 6px; }
+.gps-row-meta { margin: 3px 0 6px 18px; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--slate-500); }
+.gps-row-meta code { font-size: 11px; }
+.gps-assign { margin-left: 18px; width: calc(100% - 18px); padding: 4px 6px; border: 1px solid var(--slate-300); border-radius: var(--radius-sm); font: inherit; font-size: 12px; background: #fff; }
+.gps-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+.gps-empty { padding: 24px 14px; text-align: center; color: var(--slate-500); font-size: 13px; }
+
+.gps-map-wrap { position: relative; }
+#gpsMap { height: calc(100vh - 330px); min-height: 480px; border-radius: var(--radius-lg); background: var(--slate-100); border: 1px solid var(--slate-200); z-index: 0; }
+.gps-map-overlay { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: var(--slate-500); padding: 16px; text-align: center; pointer-events: none; }
+.gps-map-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; color: var(--slate-500); flex-wrap: wrap; }
+.gps-map-bar select { padding: 4px 6px; border: 1px solid var(--slate-300); border-radius: var(--radius-sm); font: inherit; font-size: 12px; }
+.gps-tile-err { position: absolute; top: 12px; left: 60px; right: 12px; z-index: 1000; padding: 8px 12px; background: var(--amber-50); border: 1px solid var(--amber-500); border-radius: var(--radius-sm); font-size: 13px; }
+.gps-tile-err[hidden], .gps-error[hidden], #gpsClusterList[hidden], #gpsMapLoading[hidden] { display: none; }
+
+.gps-pin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); color: #fff; font: 700 11px/28px system-ui, sans-serif; text-align: center; overflow: hidden; }
+.gps-sov { transform: translate(-50%, -50%); white-space: nowrap; font: 700 12px/1.2 system-ui, sans-serif; color: #1f2937; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+.gps-popup { font: 13px/1.5 system-ui, sans-serif; min-width: 220px; max-width: 320px; color: #111; }
+.gps-popup-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.gps-popup a { display: inline-block; margin-top: 8px; font-weight: 600; color: var(--primary-orange); }
+
+#gpsClusterList { position: absolute; left: 12px; bottom: 12px; z-index: 1000; width: 250px; max-height: 210px; overflow-y: auto; background: #fff; border: 1px solid var(--slate-200); border-radius: var(--radius-md); box-shadow: var(--shadow-md); }
+.gps-cluster-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--slate-100); font-size: 13px; position: sticky; top: 0; background: #fff; }
+.gps-cluster-head button { border: 0; background: none; font-size: 18px; cursor: pointer; color: var(--slate-500); line-height: 1; }
+.gps-cluster-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--slate-100); background: none; font: inherit; font-size: 13px; cursor: pointer; }
+.gps-cluster-item:hover { background: var(--slate-50); }
+.gps-cluster-item small { margin-left: auto; color: var(--slate-500); }
+
+@media (max-width: 900px) {
+  .gps-layout { grid-template-columns: 1fr; }
+  .gps-side { height: 360px; min-height: 0; order: 2; }
+  #gpsMap { height: 60vh; min-height: 360px; }
+}

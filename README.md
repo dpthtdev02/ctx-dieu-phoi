@@ -19,3 +19,21 @@ Màn hình điều hành trung tâm **100% Độc Lập (Standalone All-In-One)*
 - 📊 **[Màn hình điều hành chính 100% Độc lập (index.html)](file:///c:/Users/Admin/Desktop/CTX/index.html)**
 - 📘 **[Kế hoạch & 2 Phương án Vận hành (Markdown): PHUONG_AN_VAN_HANH_CTX_KIM_THANH_SAPA.md](file:///c:/Users/Admin/Desktop/CTX/PHUONG_AN_VAN_HANH_CTX_KIM_THANH_SAPA.md)**
 - 📋 **[Kế hoạch Xếp Xe Mới (Markdown): Dự án CTX - Điều phối chi tiết.md](file:///c:/Users/Admin/Desktop/CTX/Dự án CTX - Điều phối chi tiết.md)**
+
+## 🛰️ Tab 4: Theo dõi GPS xe (thiết bị Winstar, chuyển từ màn Theo dõi container của erp-csdg)
+Bản đồ vị trí mới nhất của từng thiết bị GPS/IoT, gom cụm khi gần nhau, trạng thái đang chạy / đứng yên / mất tín hiệu (>2 giờ), cảnh báo, pin, nhiệt độ, đường đi 6 giờ – 7 ngày. **Chỉ hiển thị các thiết bị đã được cấu hình**: nhập mã thiết bị (`deviceno` Winstar gửi) ở đầu cột bên trái rồi bấm Thêm, có thể gán luôn cho một xe (1.1 … 3.6). Push của thiết bị chưa cấu hình bị server bỏ qua (vẫn trả `code 0` cho Winstar) nên không được lưu; thiết bị bỏ khỏi danh sách cũng ngừng được lưu thêm. Danh sách lưu ở server (`data/device-map.json`). Tự cập nhật mỗi 30 giây.
+
+`appKey`/`appSecret` đang **cố định trong [server.js](server.js)** (hằng `APP_KEY`, `APP_SECRET`, không dùng `.env`); khi lên Vercel sẽ chuyển sang biến môi trường của Vercel.
+
+Tab này cần server nhỏ `server.js` (Node, không cần cài thư viện) để nhận dữ liệu Winstar đẩy sang; **mở `index.html` trực tiếp từ file thì các tab còn lại vẫn dùng bình thường nhưng tab GPS không có dữ liệu**.
+
+```bash
+node server.js   # http://localhost:8080
+```
+
+Đăng ký với Winstar 3 URL (host phải truy cập được từ Internet, ví dụ deploy lên server hoặc dùng tunnel khi thử):
+- `https://<host>/api/iot/push/location?appKey=…&appSecret=…` (vị trí + cảm biến)
+- `https://<host>/api/iot/push/alarm?appKey=…&appSecret=…` (cảnh báo)
+- `https://<host>/api/iot/push/fence?appKey=…&appSecret=…` (ra/vào trạm)
+
+Dữ liệu lưu ở `data/iot-events.jsonl` và `data/device-map.json` (đã ignore khỏi git). Bản đồ dùng Leaflet từ cdnjs và nền Esri nên cần Internet. Các API đọc (`/api/gps/*`) chưa có xác thực — nếu mở server ra Internet cần chặn bằng reverse proxy / VPN.
