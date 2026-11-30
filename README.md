@@ -21,19 +21,22 @@ Màn hình điều hành trung tâm **100% Độc Lập (Standalone All-In-One)*
 - 📋 **[Kế hoạch Xếp Xe Mới (Markdown): Dự án CTX - Điều phối chi tiết.md](file:///c:/Users/Admin/Desktop/CTX/Dự án CTX - Điều phối chi tiết.md)**
 
 ## 🛰️ Tab 4: Theo dõi GPS xe (thiết bị Winstar, chuyển từ màn Theo dõi container của erp-csdg)
-Bản đồ vị trí mới nhất của từng thiết bị GPS/IoT, gom cụm khi gần nhau, trạng thái đang chạy / đứng yên / mất tín hiệu (>2 giờ), cảnh báo, pin, nhiệt độ, đường đi 6 giờ – 7 ngày. **Chỉ hiển thị các thiết bị đã được cấu hình**: nhập mã thiết bị (`deviceno` Winstar gửi) ở đầu cột bên trái rồi bấm Thêm, có thể gán luôn cho một xe (1.1 … 3.6). Push của thiết bị chưa cấu hình bị server bỏ qua (vẫn trả `code 0` cho Winstar) nên không được lưu; thiết bị bỏ khỏi danh sách cũng ngừng được lưu thêm. Danh sách lưu ở server (`data/device-map.json`). Tự cập nhật mỗi 30 giây.
+Bản đồ vị trí mới nhất của từng thiết bị GPS/IoT, gom cụm khi gần nhau, trạng thái đang chạy / đứng yên / mất tín hiệu (>2 giờ), cảnh báo, pin, nhiệt độ, đường đi 6 giờ – 7 ngày. **Chỉ hiển thị các thiết bị đã được cấu hình**: nhập mã thiết bị (`deviceno` Winstar gửi) ở đầu cột bên trái rồi bấm Thêm, có thể gán luôn cho một xe (1.1 … 3.6). Push của thiết bị chưa cấu hình bị server bỏ qua (vẫn trả `code 0` cho Winstar) nên không được lưu; thiết bị bỏ khỏi danh sách cũng ngừng được lưu thêm. Danh sách lưu ở server (local: `data/device-map.json`; Vercel: Redis). Tự cập nhật mỗi 30 giây.
 
-`appKey`/`appSecret` đang **cố định trong [server.js](server.js)** (hằng `APP_KEY`, `APP_SECRET`, không dùng `.env`); khi lên Vercel sẽ chuyển sang biến môi trường của Vercel.
-
-Tab này cần server nhỏ `server.js` (Node, không cần cài thư viện) để nhận dữ liệu Winstar đẩy sang; **mở `index.html` trực tiếp từ file thì các tab còn lại vẫn dùng bình thường nhưng tab GPS không có dữ liệu**.
-
+### Chạy local
 ```bash
-node server.js   # http://localhost:8080
+node server.js   # http://localhost:8080 — dữ liệu lưu ở data/ (file, đã ignore khỏi git)
 ```
 
-Đăng ký với Winstar 3 URL (host phải truy cập được từ Internet, ví dụ deploy lên server hoặc dùng tunnel khi thử):
+### Deploy Vercel
+- File tĩnh (`index.html`, `gps.js`, …) được phục vụ trực tiếp; các API nằm ở thư mục [api/](api) và chạy thành Vercel Functions (logic dùng chung ở `api/_lib/core.js`, cùng code với `server.js` local). `server.js` không đưa lên Vercel (`.vercelignore`).
+- Vercel không giữ file/RAM giữa các lần gọi nên dữ liệu phải ở **Upstash Redis**: vào Vercel → Storage / Marketplace → thêm **Upstash Redis** cho project → Vercel tự tạo `KV_REST_API_URL` và `KV_REST_API_TOKEN` → **Redeploy**. Chưa nối Redis thì API trả 503 kèm hướng dẫn này.
+- `appKey`/`appSecret` đang **cố định trong [api/_lib/config.js](api/_lib/config.js)** (không dùng `.env`); thư mục `api/` không bị phục vụ như file tĩnh. Giữ repo private, hoặc chuyển sang biến môi trường Vercel sau. Chỉ thông tin Redis (bí mật) lấy từ biến môi trường.
+- Chưa có xác thực cho các API đọc/ghi `/api/gps/*`: ai có link đều xem được vị trí và sửa danh sách thiết bị.
+
+Đăng ký với Winstar 3 URL (host là domain Vercel, ví dụ `https://ctx-dieu-phoi-one.vercel.app`):
 - `https://<host>/api/iot/push/location?appKey=…&appSecret=…` (vị trí + cảm biến)
 - `https://<host>/api/iot/push/alarm?appKey=…&appSecret=…` (cảnh báo)
 - `https://<host>/api/iot/push/fence?appKey=…&appSecret=…` (ra/vào trạm)
 
-Dữ liệu lưu ở `data/iot-events.jsonl` và `data/device-map.json` (đã ignore khỏi git). Bản đồ dùng Leaflet từ cdnjs và nền Esri nên cần Internet. Các API đọc (`/api/gps/*`) chưa có xác thực — nếu mở server ra Internet cần chặn bằng reverse proxy / VPN.
+Bản đồ dùng Leaflet từ cdnjs và nền Esri nên cần Internet.

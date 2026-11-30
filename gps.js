@@ -246,7 +246,10 @@
   async function refresh(first) {
     try {
       const [dev, mp, cfg] = await Promise.all([
-        fetch("/api/gps/devices").then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+        fetch("/api/gps/devices").then(async (r) => {
+          if (!r.ok) { const j = await r.json().catch(() => null); throw new Error(j && j.msg ? j.msg : `HTTP ${r.status}`); }
+          return r.json();
+        }),
         fetch("/api/gps/mapping").then((r) => r.json()),
         fetch("/api/gps/config").then((r) => r.json()),
       ]);
