@@ -1855,10 +1855,10 @@
           </div>
           <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
             <span style="font-size:0.75rem; background:#FEF08A; color:#854D0E; border:1px solid #EAB308; padding:3px 10px; border-radius:9999px; font-weight:700;">
-              💡 Nhấn vào bất kỳ ngày nào của từng xe để chỉnh sửa trực tiếp (Hoặc sửa ô bôi vàng ETA Sapa Xe 1.1 &amp; 1.2 để tính lại toàn bảng)
+              💡 Ngày Pick up là mốc gốc (Đổi Pick up tự động nhảy CO = +2, Hà Khẩu = +3/+5, Kim Thành = +1, Sapa = +1) • Các ngày còn lại vẫn sửa trực tiếp được
             </span>
-            <button class="btn btn-outline" onclick="resetFormulaDates()" style="padding:4px 10px; font-size:0.72rem;" title="Đặt lại ngày gốc mặc định (08/12/2026)">
-              ↺ Đặt lại mặc định (08/12)
+            <button class="btn btn-outline" onclick="resetFormulaDates()" style="padding:4px 10px; font-size:0.72rem;" title="Đặt lại toàn bộ lịch mặc định">
+              ↺ Đặt lại mặc định
             </button>
             <div style="font-size:0.8rem; color:var(--slate-500);">
               Hiển thị: <strong id="filter-count" style="color:var(--slate-900);">26</strong> / 26 xe
@@ -2369,6 +2369,30 @@
       });
     }
 
+    // Tính toán các mốc ngày từ ngày gốc Pick up của một xe:
+    // - Received CO = Pick up + 2
+    // - ETA Hà Khẩu = Pick up + 5 (nếu lấy từ Nam Kinh), hoặc Pick up + 3 (nếu lấy từ Trung Sơn / Panyu)
+    // - ETA Kim Thành = ETA Hà Khẩu + 1
+    // - ETA Sapa = ETA Kim Thành + 1
+    function applyPickupFormulaToCar(car, newPickupISO) {
+      car.pickupISO = newPickupISO;
+      car.pickup = formatVNDate(newPickupISO);
+
+      car.coISO = addDaysISO(newPickupISO, 2);
+      car.co = formatVNDate(car.coISO);
+
+      const isNamKinh = (car.pol || "").toLowerCase().includes("nam kinh") || (car.pol || "").includes("南京");
+      const hkOffset = isNamKinh ? 5 : 3;
+      car.etaHkISO = addDaysISO(newPickupISO, hkOffset);
+      car.etaHk = formatVNDate(car.etaHkISO);
+
+      car.etaKtISO = addDaysISO(car.etaHkISO, 1);
+      car.etaKt = formatVNDate(car.etaKtISO);
+
+      car.etaSpISO = addDaysISO(car.etaKtISO, 1);
+      car.etaSp = formatVNDate(car.etaSpISO);
+    }
+
     // Xử lý khi người dùng chỉnh sửa ngày ở ô bôi vàng H14 hoặc H15 (tính lại toàn bộ công thức)
     function handleYellowDateChange(cellId, newIsoVal) {
       if (!newIsoVal) return;
@@ -2384,13 +2408,33 @@
       renderDispatchTable();
     }
 
-    // Xử lý khi người dùng chỉnh sửa bất kỳ ngày nào của từng xe riêng lẻ
+    // Xử lý khi người dùng chỉnh sửa ngày của từng xe:
+    // - Nếu sửa cột gốc Pick up (pickupISO): tự động tính nhảy CO, ETA Hà Khẩu, ETA Kim Thành, ETA Sapa theo công thức
+    // - Nếu sửa cột ETA Hà Khẩu (etaHkISO): tự động nhảy ETA Kim Thành = Hà Khẩu + 1, ETA Sapa = Kim Thành + 1 (và vẫn sửa lẻ từng cột sau được)
+    // - Nếu sửa cột ETA Kim Thành (etaKtISO): tự động nhảy ETA Sapa = Kim Thành + 1
+    // - Các cột khác sửa trực tiếp độc lập
     function handleCarDateChange(carCode, isoField, displayField, newIsoVal) {
       if (!newIsoVal) return;
       const car = newScheduleData.find(c => c.code === carCode);
       if (car) {
-        car[isoField] = newIsoVal;
-        car[displayField] = formatVNDate(newIsoVal);
+        if (isoField === 'pickupISO') {
+          applyPickupFormulaToCar(car, newIsoVal);
+        } else if (isoField === 'etaHkISO') {
+          car.etaHkISO = newIsoVal;
+          car.etaHk = formatVNDate(newIsoVal);
+          car.etaKtISO = addDaysISO(newIsoVal, 1);
+          car.etaKt = formatVNDate(car.etaKtISO);
+          car.etaSpISO = addDaysISO(car.etaKtISO, 1);
+          car.etaSp = formatVNDate(car.etaSpISO);
+        } else if (isoField === 'etaKtISO') {
+          car.etaKtISO = newIsoVal;
+          car.etaKt = formatVNDate(newIsoVal);
+          car.etaSpISO = addDaysISO(newIsoVal, 1);
+          car.etaSp = formatVNDate(car.etaSpISO);
+        } else {
+          car[isoField] = newIsoVal;
+          car[displayField] = formatVNDate(newIsoVal);
+        }
         renderDispatchTable();
       }
     }
@@ -2473,19 +2517,19 @@
              </button>`
           : `<span style="font-size:0.7rem; color:var(--slate-400); font-style:italic;">-</span>`;
 
-        // Ô ETA Sapa: nếu là Xe 1.1 hoặc 1.2 thì hiển thị ô bôi vàng đặc trưng, các xe khác hiển thị ô ngày chỉnh sửa trực tiếp
-        let etaSapaCellHtml = renderEditableDateCell(car.code, car.etaSpISO, car.etaSp, 'etaSpISO', 'etaSp', true);
-        if (car.excelCell === "H14" || car.excelCell === "H15") {
-          etaSapaCellHtml = `
-            <label class="yellow-date-cell" title="Ô bôi vàng: Nhấn để chỉnh sửa ngày ETA Sapa, toàn bộ bảng sẽ tự tính lại theo công thức">
-              <span class="yellow-date-display">${car.etaSp}</span>
-              <span class="yellow-date-icon">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-              </span>
-              <input type="date" class="yellow-date-input" value="${car.etaSpISO}" onclick="try{if(this.showPicker)this.showPicker();}catch(e){}" onchange="handleYellowDateChange('${car.excelCell}', this.value)" />
-            </label>
-          `;
-        }
+        // Ô Pick up date: hiển thị nổi bật làm cột gốc tự nhảy công thức
+        const pickupCellHtml = `
+          <label class="yellow-date-cell" title="Ngày gốc Pick up của xe ${car.code}: Đổi ngày này sẽ tự động nhảy CO (+2), ETA Hà Khẩu (+3/+5), ETA Kim Thành (+1), ETA Sapa (+1)">
+            <span class="yellow-date-display">${car.pickup}</span>
+            <span class="yellow-date-icon">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            </span>
+            <input type="date" class="yellow-date-input" value="${car.pickupISO}" onclick="try{if(this.showPicker)this.showPicker();}catch(e){}" onchange="handleCarDateChange('${car.code}', 'pickupISO', 'pickup', this.value)" />
+          </label>
+        `;
+
+        // Ô ETA Sapa và các ngày khác đều cho phép chỉnh sửa trực tiếp trên web
+        const etaSapaCellHtml = renderEditableDateCell(car.code, car.etaSpISO, car.etaSp, 'etaSpISO', 'etaSp', true);
 
         // Màu nền mặt hàng nhẹ nhàng giống bảng Excel
         let itemBg = '';
@@ -2502,7 +2546,7 @@
             <td style="${itemBg} font-weight:600; color:var(--slate-800);">${car.item}</td>
             <td style="white-space:nowrap;">${car.pol}</td>
             <td style="white-space:nowrap;">${car.pod}</td>
-            <td>${renderEditableDateCell(car.code, car.pickupISO, car.pickup, 'pickupISO', 'pickup')}</td>
+            <td>${pickupCellHtml}</td>
             <td>${renderEditableDateCell(car.code, car.coISO, car.co, 'coISO', 'co')}</td>
             <td>${renderEditableDateCell(car.code, car.etaHkISO, car.etaHk, 'etaHkISO', 'etaHk')}</td>
             <td>${renderEditableDateCell(car.code, car.etaKtISO, car.etaKt, 'etaKtISO', 'etaKt')}</td>
