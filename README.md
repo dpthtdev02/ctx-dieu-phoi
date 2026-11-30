@@ -19,3 +19,32 @@ Màn hình điều hành trung tâm **100% Độc Lập (Standalone All-In-One)*
 - 📊 **[Màn hình điều hành chính 100% Độc lập (index.html)](file:///c:/Users/Admin/Desktop/CTX/index.html)**
 - 📘 **[Kế hoạch & 2 Phương án Vận hành (Markdown): PHUONG_AN_VAN_HANH_CTX_KIM_THANH_SAPA.md](file:///c:/Users/Admin/Desktop/CTX/PHUONG_AN_VAN_HANH_CTX_KIM_THANH_SAPA.md)**
 - 📋 **[Kế hoạch Xếp Xe Mới (Markdown): Dự án CTX - Điều phối chi tiết.md](file:///c:/Users/Admin/Desktop/CTX/Dự án CTX - Điều phối chi tiết.md)**
+
+## 🛰️ Tab 4: Theo dõi GPS xe (thiết bị Winstar, đọc dữ liệu từ erp-csdg)
+Bản đồ vị trí mới nhất của từng thiết bị GPS/IoT, gom cụm khi gần nhau, trạng thái đang chạy / đứng yên / mất tín hiệu (>2 giờ), cảnh báo, pin, nhiệt độ, đường đi 6 giờ – 7 ngày. Tự cập nhật mỗi 30 giây.
+
+**Chỉ hiển thị các thiết bị đã được cấu hình**: nhập mã thiết bị (`deviceno` Winstar gửi) ở đầu cột bên trái rồi bấm Thêm, có thể gán luôn cho một xe (1.1 … 3.6). Danh sách lưu ở server (local: `data/device-map.json`; Vercel: Redis).
+
+### Nguồn dữ liệu: erp-csdg
+Thiết bị Winstar đã đẩy dữ liệu về erp-csdg (bảng `iot_events`), nên CTX **không nhận push riêng** mà đọc lại từ csdg qua hai endpoint chỉ đọc (thêm trong repo erp-csdg: `apps/web/app/api/iot/read/{devices,track}`):
+- `GET {CSDG_URL}/api/iot/read/devices?codes=A,B` — chỉ trả đúng các mã được hỏi.
+- `GET {CSDG_URL}/api/iot/read/track?device=A&hours=24` — đường đi của một thiết bị.
+
+Cả hai cần header `Authorization: Bearer <token>`. Token phải **giống nhau ở hai nơi**:
+1. `CSDG_READ_TOKEN` (cố định trong [api/_lib/config.js](api/_lib/config.js)), cùng `CSDG_URL`.
+2. `IOT_READ_TOKEN` trong `.env` của erp-csdg trên server (xem `.env.example` của csdg). Để trống thì csdg trả 503.
+
+Phải deploy erp-csdg bản mới có endpoint trên thì tab mới có dữ liệu. Chưa có thì tab hiện thông báo nói rõ lỗi (token sai / csdg chưa bật / chưa deploy).
+
+### Chạy local
+```bash
+node server.js   # http://localhost:8080
+```
+
+### Deploy Vercel
+- File tĩnh (`index.html`, `gps.js`, …) được phục vụ trực tiếp; các API nằm ở thư mục [api/](api) và chạy thành Vercel Functions (logic dùng chung ở `api/_lib/core.js`, cùng code với `server.js` local). `server.js` không đưa lên Vercel (`.vercelignore`).
+- Vercel không giữ file/RAM giữa các lần gọi nên danh sách thiết bị phải ở **Upstash Redis**: vào Vercel → Storage / Marketplace → thêm **Upstash Redis** cho project → Vercel tự tạo `KV_REST_API_URL` và `KV_REST_API_TOKEN` → **Redeploy**. Chưa nối Redis thì API trả 503 kèm hướng dẫn này.
+- Token csdg nằm trong `api/_lib/config.js` (không dùng `.env`); thư mục `api/` không bị phục vụ như file tĩnh. Giữ repo private, hoặc chuyển sang biến môi trường Vercel sau. Chỉ thông tin Redis (bí mật) lấy từ biến môi trường.
+- Chưa có xác thực cho các API `/api/gps/*` của CTX: ai có link đều xem được vị trí và sửa danh sách thiết bị.
+
+Bản đồ dùng Leaflet từ cdnjs và nền Esri nên cần Internet.
