@@ -7,7 +7,7 @@ module.exports = {
    * Token đọc: phải GIỐNG HỆT IOT_READ_TOKEN trong .env của erp-csdg trên server
    * (csdg gửi lỗi 401 nếu khác, 503 nếu chưa đặt).
    */
-  CSDG_READ_TOKEN: "34149a31c1f7ae96cfc0b32fbf27ef4509d5d27bbece5c7e",
+  CSDG_READ_TOKEN: "K72rVuPEWjI9pJF0qagxXZuES7r3dMWxEIxPdtMpDkbpkxt9q6MhXRxr7gOw7XX1",
   /** Số thiết bị tối đa trong danh sách theo dõi (csdg cũng giới hạn 200 mã mỗi lần hỏi). */
   MAX_DEVICES: 200,
 };
