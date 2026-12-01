@@ -4,6 +4,7 @@
  * Vị trí không lưu ở đây — đọc trực tiếp từ erp-csdg. Không cần thư viện: gửi lô lệnh tới `<url>/pipeline`.
  */
 const MAP = "ctx:map";
+const SCHEDULE = "ctx:schedule";
 
 function createRedisStore(url, token) {
   const endpoint = `${url.replace(/\/+$/, "")}/pipeline`;
@@ -30,6 +31,18 @@ function createRedisStore(url, token) {
       await run([["DEL", MAP], ...(flat.length ? [["HSET", MAP, ...flat]] : [])]);
     },
     async isConfigured(code) { return (await run([["HEXISTS", MAP, code]]))[0] === 1; },
+    async getSchedule() {
+      const raw = (await run([["GET", SCHEDULE]]))[0];
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch { return null; }
+    },
+    async setSchedule(obj) {
+      if (!obj) {
+        await run([["DEL", SCHEDULE]]);
+      } else {
+        await run([["SET", SCHEDULE, JSON.stringify(obj)]]);
+      }
+    },
   };
 }
 

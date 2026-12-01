@@ -1858,11 +1858,17 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary-orange)" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
             BẢNG ĐIỀU PHỐI TRẠNG THÁI 26 CHUYẾN XE
           </div>
-          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <span style="font-size:0.75rem; background:#FEF08A; color:#854D0E; border:1px solid #EAB308; padding:3px 10px; border-radius:9999px; font-weight:700;">
               💡 Ngày Pick up là mốc gốc (Đổi Pick up tự động nhảy CO = +2, Hà Khẩu = +3/+5, Kim Thành = +1, Sapa = +1) • Các ngày còn lại vẫn sửa trực tiếp được
             </span>
-            <button class="btn btn-outline" onclick="resetFormulaDates()" style="padding:4px 10px; font-size:0.72rem;" title="Đặt lại toàn bộ lịch mặc định">
+            <span id="schedule-sync-status" style="font-size:0.73rem; background:var(--slate-100); color:var(--slate-600); border:1px solid var(--slate-200); padding:3px 10px; border-radius:9999px; font-weight:700; white-space:nowrap;">
+              🔄 Đang tải dữ liệu chung...
+            </span>
+            <button class="btn btn-outline" onclick="loadSharedSchedule(false)" style="padding:4px 10px; font-size:0.72rem;" title="Tải lại lịch mới nhất từ máy chủ">
+              ↻ Đồng bộ
+            </button>
+            <button class="btn btn-outline" onclick="resetFormulaDates()" style="padding:4px 10px; font-size:0.72rem;" title="Đặt lại toàn bộ lịch mặc định cho tất cả mọi người">
               ↺ Đặt lại mặc định
             </button>
             <div style="font-size:0.8rem; color:var(--slate-500);">
@@ -2464,6 +2470,163 @@
       renderDispatchTable();
     }
 
+    // Đồng bộ lịch trạng thái xe dùng chung qua /api/schedule (Upstash Redis trên Vercel / file-store khi chạy local)
+    const SCHEDULE_API_URL = '/api/schedule';
+    const SCHEDULE_POLL_MS = 15000;
+    const SCHEDULE_LOCAL_FALLBACK_KEY = 'ctx_shared_schedule_fallback_v1';
+    let lastScheduleUpdatedAt = null;
+    let schedulePendingSaves = 0;
+    let scheduleSyncTimer = null;
+
+    function setScheduleSyncBadge(state, text) {
+      const el = document.getElementById('schedule-sync-status');
+      if (!el) return;
+      el.innerText = text;
+      if (state === 'ok') {
+        el.style.background = 'var(--emerald-50)';
+        el.style.color = 'var(--emerald-600)';
+        el.style.borderColor = 'var(--emerald-border)';
+      } else if (state === 'saving' || state === 'loading') {
+        el.style.background = 'var(--blue-50)';
+        el.style.color = 'var(--blue-600)';
+        el.style.borderColor = 'var(--blue-border)';
+      } else if (state === 'warn') {
+        el.style.background = 'var(--amber-50)';
+        el.style.color = 'var(--amber-600)';
+        el.style.borderColor = 'var(--amber-border)';
+      } else if (state === 'error') {
+        el.style.background = 'var(--rose-50)';
+        el.style.color = 'var(--rose-600)';
+        el.style.borderColor = 'var(--rose-border)';
+      } else {
+        el.style.background = 'var(--slate-100)';
+        el.style.color = 'var(--slate-600)';
+        el.style.borderColor = 'var(--slate-200)';
+      }
+    }
+
+    function formatSyncClock(isoStr) {
+      try {
+        const dt = isoStr ? new Date(isoStr) : new Date();
+        return dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function extractCarDatesPayload(car) {
+      return {
+        pickupISO: car.pickupISO,
+        coISO: car.coISO,
+        etaHkISO: car.etaHkISO,
+        etaKtISO: car.etaKtISO,
+        etaSpISO: car.etaSpISO,
+        instStartISO: car.instStartISO,
+        instEndISO: car.instEndISO
+      };
+    }
+
+    function applySharedDatesMap(datesMap) {
+      recalculateScheduleDates();
+      if (datesMap && typeof datesMap === 'object') {
+        const fieldPairs = [
+          ['pickupISO', 'pickup'],
+          ['coISO', 'co'],
+          ['etaHkISO', 'etaHk'],
+          ['etaKtISO', 'etaKt'],
+          ['etaSpISO', 'etaSp'],
+          ['instStartISO', 'installStart'],
+          ['instEndISO', 'installEnd']
+        ];
+        newScheduleData.forEach(car => {
+          const saved = datesMap[car.code];
+          if (!saved || typeof saved !== 'object') return;
+          fieldPairs.forEach(([isoKey, dispKey]) => {
+            if (saved[isoKey] && /^\d{4}-\d{2}-\d{2}$/.test(saved[isoKey])) {
+              car[isoKey] = saved[isoKey];
+              car[dispKey] = formatVNDate(saved[isoKey]);
+            }
+          });
+        });
+      }
+      renderDispatchTable();
+    }
+
+    function isHttpOrigin() {
+      return location.protocol === 'http:' || location.protocol === 'https:';
+    }
+
+    async function loadSharedSchedule(silent) {
+      if (!isHttpOrigin()) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(SCHEDULE_LOCAL_FALLBACK_KEY) || 'null');
+          if (cached && cached.dates) applySharedDatesMap(cached.dates);
+        } catch (e) {}
+        setScheduleSyncBadge('warn', '📁 Chế độ mở file offline (chỉ lưu máy này)');
+        return;
+      }
+      if (schedulePendingSaves > 0) return;
+      if (!silent) setScheduleSyncBadge('loading', '🔄 Đang đồng bộ...');
+      try {
+        const r = await fetch(SCHEDULE_API_URL, { cache: 'no-store' });
+        const data = await r.json().catch(() => null);
+        if (!r.ok) {
+          const msg = (data && data.msg) ? data.msg : `HTTP ${r.status}`;
+          setScheduleSyncBadge('error', `⚠️ Lỗi đồng bộ: ${msg}`);
+          return;
+        }
+        const remoteUpdatedAt = (data && data.updatedAt) || null;
+        if (!silent || remoteUpdatedAt !== lastScheduleUpdatedAt) {
+          lastScheduleUpdatedAt = remoteUpdatedAt;
+          applySharedDatesMap((data && data.dates) || {});
+        }
+        const timeLabel = remoteUpdatedAt ? ` (cập nhật ${formatSyncClock(remoteUpdatedAt)})` : ' (lịch mặc định)';
+        setScheduleSyncBadge('ok', `☁️ Đã đồng bộ chung${timeLabel}`);
+      } catch (e) {
+        setScheduleSyncBadge('error', '⚠️ Mất kết nối đồng bộ máy chủ');
+      }
+    }
+
+    async function saveCarScheduleToServer(car) {
+      if (!isHttpOrigin()) {
+        try {
+          const allDates = {};
+          newScheduleData.forEach(c => { allDates[c.code] = extractCarDatesPayload(c); });
+          localStorage.setItem(SCHEDULE_LOCAL_FALLBACK_KEY, JSON.stringify({ dates: allDates, updatedAt: new Date().toISOString() }));
+        } catch (e) {}
+        setScheduleSyncBadge('warn', '📁 Đã lưu trên máy này (mở qua link web để đồng bộ)');
+        return;
+      }
+      schedulePendingSaves++;
+      setScheduleSyncBadge('saving', `☁️ Đang lưu Xe ${car.code}...`);
+      try {
+        const r = await fetch(SCHEDULE_API_URL, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ code: car.code, fields: extractCarDatesPayload(car) })
+        });
+        const data = await r.json().catch(() => null);
+        if (!r.ok) {
+          const msg = (data && data.msg) ? data.msg : `HTTP ${r.status}`;
+          setScheduleSyncBadge('error', `⚠️ Lưu thất bại: ${msg}`);
+          return;
+        }
+        if (data && data.updatedAt) {
+          lastScheduleUpdatedAt = data.updatedAt;
+          if (schedulePendingSaves === 1 && data.dates) {
+            applySharedDatesMap(data.dates);
+          }
+          setScheduleSyncBadge('ok', `☁️ Đã lưu & đồng bộ (${formatSyncClock(data.updatedAt)})`);
+        } else {
+          setScheduleSyncBadge('ok', '☁️ Đã lưu & đồng bộ chung');
+        }
+      } catch (e) {
+        setScheduleSyncBadge('error', '⚠️ Không lưu được lên máy chủ, vui lòng thử lại');
+      } finally {
+        schedulePendingSaves = Math.max(0, schedulePendingSaves - 1);
+      }
+    }
+
     // Xử lý khi người dùng chỉnh sửa ngày của từng xe:
     // - Nếu sửa cột gốc Pick up (pickupISO): tự động tính nhảy CO, ETA Hà Khẩu, ETA Kim Thành, ETA Sapa theo công thức
     // - Nếu sửa cột ETA Hà Khẩu (etaHkISO): tự động nhảy ETA Kim Thành = Hà Khẩu + 1, ETA Sapa = Kim Thành + 1 (và vẫn sửa lẻ từng cột sau được)
@@ -2492,14 +2655,51 @@
           car[displayField] = formatVNDate(newIsoVal);
         }
         renderDispatchTable();
+        saveCarScheduleToServer(car);
       }
     }
 
-    function resetFormulaDates() {
+    async function resetFormulaDates() {
+      if (isHttpOrigin() && !confirm('Đặt lại toàn bộ ngày về lịch mặc định cho tất cả mọi người cùng xem?')) {
+        return;
+      }
       dateH14 = "2026-12-08";
       dateH15 = "2026-12-08";
       recalculateScheduleDates();
       renderDispatchTable();
+      if (!isHttpOrigin()) {
+        try { localStorage.removeItem(SCHEDULE_LOCAL_FALLBACK_KEY); } catch (e) {}
+        setScheduleSyncBadge('warn', '📁 Đã đặt lại lịch mặc định (offline)');
+        return;
+      }
+      schedulePendingSaves++;
+      setScheduleSyncBadge('saving', '🔄 Đang đặt lại lịch mặc định...');
+      try {
+        const r = await fetch(SCHEDULE_API_URL, { method: 'DELETE' });
+        const data = await r.json().catch(() => null);
+        if (!r.ok) {
+          const msg = (data && data.msg) ? data.msg : `HTTP ${r.status}`;
+          setScheduleSyncBadge('error', `⚠️ Đặt lại thất bại: ${msg}`);
+          return;
+        }
+        lastScheduleUpdatedAt = null;
+        setScheduleSyncBadge('ok', '☁️ Đã đồng bộ chung (lịch mặc định)');
+      } catch (e) {
+        setScheduleSyncBadge('error', '⚠️ Không thể kết nối máy chủ khi đặt lại');
+      } finally {
+        schedulePendingSaves = Math.max(0, schedulePendingSaves - 1);
+      }
+    }
+
+    function startScheduleAutoSync() {
+      loadSharedSchedule(false);
+      if (scheduleSyncTimer) clearInterval(scheduleSyncTimer);
+      scheduleSyncTimer = setInterval(() => {
+        if (!document.hidden) loadSharedSchedule(true);
+      }, SCHEDULE_POLL_MS);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) loadSharedSchedule(true);
+      });
     }
 
     // Tạo ô chọn ngày có thể chỉnh sửa trực tiếp cho từng xe
@@ -2526,6 +2726,9 @@
       if (targetPane) {
         targetPane.classList.add('active');
         window.scrollTo({ top: 100, behavior: 'smooth' });
+        if (tabId === 'tab2') {
+          loadSharedSchedule(true);
+        }
       }
       // Tab GPS: chỉ tự tải lại dữ liệu khi đang mở
       if (window.GPS) { tabId === 'tab5' ? GPS.onShow() : GPS.onHide(); }
@@ -2692,8 +2895,8 @@
       renderDispatchTable();
       hydrateEmbeddedMedia();
     });
-    // Render Dashboard Trạng Thái Xe ngay lập tức không chờ tải media nặng
-    try { recalculateScheduleDates(); renderDispatchTable(); loadChecklistState(); } catch (e) { console.error(e); }
+    // Render Dashboard Trạng Thái Xe ngay lập tức không chờ tải media nặng, sau đó đồng bộ lịch dùng chung từ server
+    try { recalculateScheduleDates(); renderDispatchTable(); startScheduleAutoSync(); } catch (e) { console.error(e); }
   </script>
   <script>
     // Embedded Standalone Media Assets (Images, Videos, Diagrams)

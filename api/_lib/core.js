@@ -12,6 +12,34 @@ const { getStore } = require("./store");
 
 const MAX_BODY = 1_000_000;
 const str = (v) => (v === null || v === undefined ? "" : String(v).trim());
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SCHEDULE_FIELDS = ["pickupISO", "coISO", "etaHkISO", "etaKtISO", "etaSpISO", "instStartISO", "instEndISO"];
+
+function sanitizeCarDates(obj) {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+  const out = {};
+  for (const field of SCHEDULE_FIELDS) {
+    const val = str(obj[field]);
+    if (val && ISO_DATE_RE.test(val)) out[field] = val;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+function sanitizeDatesMap(map) {
+  if (!map || typeof map !== "object" || Array.isArray(map)) return null;
+  const out = {};
+  let count = 0;
+  for (const [codeRaw, carObj] of Object.entries(map)) {
+    const code = str(codeRaw).slice(0, 16);
+    if (!code) continue;
+    const cleaned = sanitizeCarDates(carObj);
+    if (cleaned) {
+      out[code] = cleaned;
+      if (++count > 50) break;
+    }
+  }
+  return out;
+}
 
 /** Lỗi có mã HTTP trả về cho trình duyệt. */
 const httpError = (status, message) => Object.assign(new Error(message), { status });
@@ -104,6 +132,54 @@ async function handleApi(req, res) {
       }
       return reply(res, 405, "method not allowed", 405);
     }
+
+    if (pathname === "/api/schedule") {
+      const store = getStore();
+      if (req.method === "GET") {
+        const cur = await store.getSchedule();
+        return json(res, 200, cur && typeof cur === "object" ? { dates: cur.dates || {}, updatedAt: cur.updatedAt || null } : { dates: {}, updatedAt: null });
+      }
+      if (req.method === "PATCH") {
+        const body = await readJson(req).catch(() => null);
+        if (!body || typeof body !== "object" || Array.isArray(body)) return reply(res, 1, "body must be an object", 400);
+        const cur = (await store.getSchedule()) || { dates: {}, updatedAt: null };
+        const nextDates = { ...(cur.dates || {}) };
+
+        if (body.code && body.fields) {
+          const code = str(body.code).slice(0, 16);
+          const cleaned = sanitizeCarDates(body.fields);
+          if (!code || !cleaned) return reply(res, 1, "invalid car schedule fields", 400);
+          nextDates[code] = { ...(nextDates[code] || {}), ...cleaned };
+        } else if (body.cars && typeof body.cars === "object") {
+          const patchMap = sanitizeDatesMap(body.cars);
+          if (!patchMap || !Object.keys(patchMap).length) return reply(res, 1, "invalid cars schedule map", 400);
+          for (const [code, fields] of Object.entries(patchMap)) {
+            nextDates[code] = { ...(nextDates[code] || {}), ...fields };
+          }
+        } else {
+          return reply(res, 1, "body must contain { code, fields } or { cars }", 400);
+        }
+
+        const payload = { dates: nextDates, updatedAt: new Date().toISOString() };
+        await store.setSchedule(payload);
+        return json(res, 200, payload);
+      }
+      if (req.method === "PUT") {
+        const body = await readJson(req).catch(() => null);
+        if (!body || typeof body !== "object" || Array.isArray(body)) return reply(res, 1, "body must be an object { dates }", 400);
+        const cleanedMap = sanitizeDatesMap(body.dates || {});
+        if (cleanedMap === null) return reply(res, 1, "invalid dates map", 400);
+        const payload = { dates: cleanedMap, updatedAt: new Date().toISOString() };
+        await store.setSchedule(payload);
+        return json(res, 200, payload);
+      }
+      if (req.method === "DELETE") {
+        await store.setSchedule(null);
+        return json(res, 200, { dates: {}, updatedAt: null });
+      }
+      return reply(res, 405, "method not allowed", 405);
+    }
+
     return reply(res, 404, "not found", 404);
   } catch (e) {
     console.error(e);
