@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản trị dữ liệu | CTX điều phối</title>
+  <style>
+    :root { --o: #F26522; --o-l: #FFF1E8; --s50: #F8FAFC; --s100: #F1F5F9; --s200: #E2E8F0; --s300: #CBD5E1; --s500: #64748B; --s700: #334155; --s900: #0F172A; --red: #DC2626; --green: #059669; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; color: var(--s900); background: var(--s50); }
+    button, input, select, textarea { font: inherit; }
+    .btn { border: 1px solid var(--s300); background: #fff; border-radius: 6px; padding: 6px 12px; cursor: pointer; color: var(--s700); }
+    .btn:hover { border-color: var(--o); color: var(--o); }
+    .btn-primary { background: var(--o); border-color: var(--o); color: #fff; }
+    .btn-primary:hover { color: #fff; filter: brightness(.95); }
+    .btn-danger { color: var(--red); border-color: #FCA5A5; }
+    .btn-sm { padding: 3px 8px; font-size: 12px; }
+    input, select, textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--s300); border-radius: 6px; background: #fff; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--o-l); border-color: var(--o); }
+    textarea { min-height: 70px; resize: vertical; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--s500); margin-bottom: 4px; }
+
+    #login { max-width: 360px; margin: 12vh auto; background: #fff; border: 1px solid var(--s200); border-radius: 10px; padding: 28px; }
+    #login h1 { font-size: 18px; margin: 0 0 18px; }
+    #login .field { margin-bottom: 12px; }
+
+    #app { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+    nav { background: #fff; border-right: 1px solid var(--s200); padding: 16px 10px; }
+    nav h2 { font-size: 13px; color: var(--o); margin: 0 8px 14px; letter-spacing: .02em; }
+    nav a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--s700); text-decoration: none; cursor: pointer; }
+    nav a:hover { background: var(--s100); }
+    nav a.active { background: var(--o-l); color: var(--o); font-weight: 600; }
+    nav .sep { border-top: 1px solid var(--s200); margin: 12px 4px; }
+    nav .who { font-size: 12px; color: var(--s500); padding: 6px 10px; }
+    main { padding: 20px 24px; min-width: 0; }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .head h1 { font-size: 18px; margin: 0; }
+    .head .tools { display: flex; gap: 8px; align-items: center; }
+    .head .tools input { width: 220px; }
+    .card { background: #fff; border: 1px solid var(--s200); border-radius: 10px; overflow: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--s100); vertical-align: top; }
+    th { background: var(--s50); font-size: 12px; color: var(--s500); white-space: nowrap; position: sticky; top: 0; }
+    tr:hover td { background: #FFFBF7; }
+    td.cell { max-width: 360px; white-space: pre-wrap; word-break: break-word; }
+    td.nowrap { white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    td.act { white-space: nowrap; text-align: right; }
+    .muted { color: var(--s500); font-size: 12px; }
+    .msg { margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; }
+    .msg.err { background: #FEF2F2; color: var(--red); border: 1px solid #FECACA; }
+    .msg.ok { background: #ECFDF5; color: var(--green); border: 1px solid #A7F3D0; }
+    .help { font-size: 12px; color: var(--s500); margin: -6px 0 12px; }
+
+    dialog { border: none; border-radius: 12px; padding: 0; width: min(720px, 94vw); box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+    dialog::backdrop { background: rgba(15,23,42,.45); }
+    dialog form { padding: 20px 22px; }
+    dialog h3 { margin: 0 0 14px; font-size: 16px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+    .grid .wide { grid-column: 1 / -1; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .file-row { display: flex; gap: 6px; }
+    .file-row input[type=text] { flex: 1; }
+    .preview { margin-top: 6px; max-height: 120px; max-width: 100%; border-radius: 6px; }
+    pre.diff { margin: 0; font-size: 11.5px; white-space: pre-wrap; max-width: 520px; }
+    .del { color: var(--red); } .add { color: var(--green); }
+    @media (max-width: 760px) { #app { grid-template-columns: 1fr; } nav { border-right: none; border-bottom: 1px solid var(--s200); } .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <form id="login" hidden>
+    <h1>🔐 Quản trị dữ liệu CTX</h1>
+    <div class="msg err" id="loginErr" hidden></div>
+    <div class="field"><label for="lu">Tên đăng nhập</label><input id="lu" autocomplete="username" required></div>
+    <div class="field"><label for="lp">Mật khẩu</label><input id="lp" type="password" autocomplete="current-password" required></div>
+    <button class="btn btn-primary" style="width:100%">Đăng nhập</button>
+    <p class="muted" style="text-align:center; margin-top:14px;"><a href="./">← Về trang xem</a></p>
+  </form>
+
+  <div id="app" hidden>
+    <nav>
+      <h2>CTX • QUẢN TRỊ DỮ LIỆU</h2>
+      <div id="navEntities"></div>
+      <div class="sep"></div>
+      <a data-view="audit">🕘 Nhật ký thay đổi</a>
+      <a data-view="password">🔑 Đổi mật khẩu</a>
+      <a href="./">📊 Mở trang xem</a>
+      <div class="sep"></div>
+      <div class="who" id="who"></div>
+      <a id="logout">↩ Đăng xuất</a>
+    </nav>
+    <main id="main"></main>
+  </div>
+
+  <dialog id="editor"><form id="editorForm" method="dialog"></form></dialog>
+
+  <script src="admin.js"></script>
+</body>
+</html>

@@ -1,50 +1,60 @@
-# Dự Án CTX - Bảng Điều Phối Tiến Độ Chi Tiết | Kỳ Tốc Logistics
+# Hệ thống thông tin điều phối CTX (Bản Mòng – Sa Pa) — Kỳ Tốc Logistics
 
-Màn hình điều hành trung tâm **100% Độc Lập (Standalone All-In-One)** phục vụ dự án vận chuyển thiết bị khu vui chơi giải trí Bản Mòng (Sa Pa, Lào Cai) từ Trung Quốc (Nam Kinh, Trung Sơn, Panyu) qua Cửa khẩu Quốc tế Kim Thành.
+Trang theo dõi kế hoạch vận tải dự án CTX. Toàn bộ dữ liệu (báo giá, KPI, tiến độ, 26 xe, ảnh khảo sát, thiết bị GPS) nằm trong **CSDL SQLite**; người dùng cập nhật qua **trang quản trị**, không sửa HTML.
 
-## 🌟 Điểm nổi bật trên `index.html` (File duy nhất - Gửi đi xem ngay mọi thiết bị)
-- **100% Standalone (Tự chứa toàn bộ dữ liệu & đa phương tiện)**:
-  - Tích hợp sẵn Logo Kỳ Tốc Logistics.
-  - Nhúng trực tiếp toàn bộ **10 ảnh khảo sát thực tế độ nét cao** và **3 video thực địa MP4** (chuẩn base64 data URI).
-  - Tích hợp sẵn toàn bộ **26 bản vẽ sơ đồ xếp xe 3D/2D (thùng rào 13m)** gồm 6 bản vẽ Lô 3 (Xe 3.1 - 3.6), 8 bản vẽ Lô 1 (Xe 1.3 - 1.10) và 12 bản vẽ Lô 2 mở trực tiếp qua cửa sổ Modal bằng `iframe.srcdoc` không cần bất kỳ file phụ nào đi kèm.
-  - Bạn có thể **gửi duy nhất file `index.html` qua Zalo, Email, Drive**; người nhận chỉ cần click mở trên trình duyệt (máy tính, điện thoại, máy tính bảng) là xem được toàn bộ thông tin đầy đủ và mượt mà.
-- **Chuẩn nhận diện Kỳ Tốc Logistics**: Tông màu Trắng - Cam (`#F26522`), bố cục thẻ card hiện đại, typography Plus Jakarta Sans & JetBrains Mono.
-- **Điều hướng 4 Tab chuyên nghiệp**:
-  1. **Tab 1: Tổng Quan & Báo Giá**: KPI dự án (2.874.640.000 đ, 1.637 m³, 950 kiện, 26 xe), Bảng báo giá chi tiết 5 hạng mục, Bảng chi phí phát sinh, Thủ tục XNK & Giấy phép Sở Văn hóa Lào Cai (hạn 15/11), Insight cấm đường Sa Pa.
-  2. **Tab 2: Dashboard trạng thái xe**: Tiến độ thực hiện 26 chuyến xe (Lô 3 Decor đi sớm 03/12, Lô 1 Cầu trượt ETA 07/12, Lô 2 Game bàn giao từ 15-18/12; Dự toán lưu ca 24.000.000 đ). Tách rõ `ETA Kim Thành` và `ETA Sapa`. Bộ lọc theo lô, tìm kiếm realtime, mở xem trực tiếp 24 bản vẽ xếp xe rào 13m (6 xe Lô 3, 8 xe Lô 1 và 10 xe Lô 2) qua popup iframe.
-  3. **Tab 3: Phương Án Giao Hàng & Chủ Thầu**: Quy trình vận hành 4 bước chuẩn hóa Phương án 2 qua bãi Nhà khách BQP Sa Pa kèm ảnh hiện trường từng điểm (leo đèo QL4D ban ngày về bãi Nhà khách BQP Sa Pa, tăng bo ban đêm 23:00 - 06:00 bằng xe 10T). Yêu cầu khách hàng chuẩn bị: 01 cẩu bãi Sa Pa, 01 cẩu bãi Bản Mòng, 03 xe 10T tăng bo; khung giờ nhận hàng bắt buộc từ 23h Thứ 2 đến 24h Thứ 5; chốt mặt bằng Tòa CT3.
-  4. **Tab 4: Thực Tế Khảo Sát Hiện Trường**: Gallery đa phương tiện gồm 10 ảnh khảo sát thực tế độ nét cao và 03 video thực tế MP4 phát trực tiếp có thanh điều khiển âm lượng, toàn màn hình và modal phóng to Lightbox.
+## Thành phần
 
-## 📄 Tài liệu gốc dự án
-- 📊 **[Màn hình điều hành chính 100% Độc lập (index.html)](file:///c:/Users/Admin/Desktop/CTX/index.html)**
-- 📘 **[Kế hoạch & 2 Phương án Vận hành (Markdown): PHUONG_AN_VAN_HANH_CTX_KIM_THANH_SAPA.md](file:///c:/Users/Admin/Desktop/CTX/PHUONG_AN_VAN_HANH_CTX_KIM_THANH_SAPA.md)**
-- 📋 **[Kế hoạch Xếp Xe Mới (Markdown): Dự án CTX - Điều phối chi tiết.md](file:///c:/Users/Admin/Desktop/CTX/Dự án CTX - Điều phối chi tiết.md)**
+| Thành phần | File | Việc |
+|---|---|---|
+| Máy chủ | `server.js` | Phục vụ trang + API, khởi tạo DB, tạo tài khoản admin đầu tiên |
+| CSDL | `lib/db.js`, `lib/seed.js` | Schema, định nghĩa bảng (`ENTITIES`), công thức ngày, tính tổng báo giá; dữ liệu ban đầu |
+| API | `lib/api.js` | Dữ liệu công khai, đăng nhập/phiên, CRUD quản trị, tải file, nhật ký |
+| GPS | `lib/gps.js`, `lib/config.js` | Đọc vị trí từ erp-csdg, danh sách thiết bị trong DB |
+| Trang xem | `index.html`, `app.js`, `gps.js` | 4 tab: Tổng quan & báo giá · Dashboard xe · Khảo sát · GPS |
+| Trang quản trị | `admin.html`, `admin.js` | Đăng nhập, sửa mọi bảng, tải ảnh/video, nhật ký, đổi mật khẩu |
+| Kiểm tra | `test.js` | `node test.js` |
 
-## 🛰️ Tab 4: Theo dõi GPS xe (thiết bị Winstar, đọc dữ liệu từ erp-csdg)
-Bản đồ vị trí mới nhất của từng thiết bị GPS/IoT, gom cụm khi gần nhau, trạng thái đang chạy / đứng yên / mất tín hiệu (>2 giờ), cảnh báo, pin, nhiệt độ, đường đi 6 giờ – 7 ngày. Tự cập nhật mỗi 30 giây.
+### Các bảng dữ liệu (module)
+- **Cấu hình & KPI** (`settings`): tiêu đề, link PDF, VAT %, số kiện, khối lượng, thời gian…
+- **Thông tin & ghi chú** (`info_items`): thông tin dự án, Lưu ý, Yêu cầu CĐT, 3 khối Logic điều phối.
+- **Báo giá** (`quote_items`): thành tiền để trống thì tự tính = SL × đơn giá (SL dạng `0,090%` được). Tổng / VAT / KPI tổng chi phí **tự tính**.
+- **Tiến độ Gantt** (`phases`), **Lô hàng** (`shipments`).
+- **Xe** (`cars`): 7 mốc ngày. Sửa Pick up → CO +2, Hà Khẩu +5 (POL Nam Kinh) / +3, Kim Thành +1, Sapa +1; sửa Hà Khẩu → KT, Sapa nhảy; sửa KT → Sapa nhảy. Cột tự nhập trong cùng lần lưu được giữ nguyên. Công thức chạy ở server (`cascadeCarDates`).
+- **Ảnh & video** (`media`), **Thiết bị GPS** (`gps_devices`).
+- **Người dùng** (`users`, chỉ quyền *quản trị*), **Nhật ký** (`audit_log`): ai, lúc nào, giá trị cũ → mới.
 
-**Chỉ hiển thị các thiết bị đã được cấu hình**: nhập mã thiết bị (`deviceno` Winstar gửi) ở đầu cột bên trái rồi bấm Thêm, có thể gán luôn cho một xe (1.1 … 3.6). Danh sách lưu ở server (local: `data/device-map.json`; Vercel: Redis).
+Văn bản trong DB dùng `**đậm**` và xuống dòng; trang tự escape HTML.
 
-### Nguồn dữ liệu: erp-csdg
-Thiết bị Winstar đã đẩy dữ liệu về erp-csdg (bảng `iot_events`), nên CTX **không nhận push riêng** mà đọc lại từ csdg qua hai endpoint chỉ đọc (thêm trong repo erp-csdg: `apps/web/app/api/iot/read/{devices,track}`):
-- `GET {CSDG_URL}/api/iot/read/devices?codes=A,B` — chỉ trả đúng các mã được hỏi.
-- `GET {CSDG_URL}/api/iot/read/track?device=A&hours=24` — đường đi của một thiết bị.
+### Quyền
+- Không đăng nhập: chỉ xem.
+- **Biên tập**: sửa dữ liệu (ở trang quản trị hoặc sửa ngày ngay trên bảng xe của trang xem).
+- **Quản trị**: như biên tập + quản lý người dùng.
 
-Cả hai cần header `Authorization: Bearer <token>`. Token phải **giống nhau ở hai nơi**:
-1. `CSDG_READ_TOKEN` (cố định trong [api/_lib/config.js](api/_lib/config.js)), cùng `CSDG_URL`.
-2. `IOT_READ_TOKEN` trong `.env` của erp-csdg trên server (xem `.env.example` của csdg). Để trống thì csdg trả 503.
+## Chạy
 
-Phải deploy erp-csdg bản mới có endpoint trên thì tab mới có dữ liệu. Chưa có thì tab hiện thông báo nói rõ lỗi (token sai / csdg chưa bật / chưa deploy).
+Cần Node ≥ 22.13 (có sẵn `node:sqlite`), không cần `npm install`.
 
-### Chạy local
 ```bash
-node server.js   # http://localhost:8080
+node server.js          # http://localhost:8080 , quản trị: /admin.html
+node test.js            # kiểm tra
 ```
 
-### Deploy Vercel
-- File tĩnh (`index.html`, `gps.js`, …) được phục vụ trực tiếp; các API nằm ở thư mục [api/](api) và chạy thành Vercel Functions (logic dùng chung ở `api/_lib/core.js`, cùng code với `server.js` local). `server.js` không đưa lên Vercel (`.vercelignore`).
-- Vercel không giữ file/RAM giữa các lần gọi nên danh sách thiết bị phải ở **Upstash Redis**: vào Vercel → Storage / Marketplace → thêm **Upstash Redis** cho project → Vercel tự tạo `KV_REST_API_URL` và `KV_REST_API_TOKEN` → **Redeploy**. Chưa nối Redis thì API trả 503 kèm hướng dẫn này.
-- Token csdg nằm trong `api/_lib/config.js` (không dùng `.env`); thư mục `api/` không bị phục vụ như file tĩnh. Giữ repo private, hoặc chuyển sang biến môi trường Vercel sau. Chỉ thông tin Redis (bí mật) lấy từ biến môi trường.
-- Chưa có xác thực cho các API `/api/gps/*` của CTX: ai có link đều xem được vị trí và sửa danh sách thiết bị.
+Lần chạy đầu tạo `data/ctx.db` từ `lib/seed.js` và tài khoản `admin` (mật khẩu = `ADMIN_PASSWORD` nếu đặt, không thì sinh ngẫu nhiên và in ra log một lần).
 
-Bản đồ dùng Leaflet từ cdnjs và nền Esri nên cần Internet.
+Biến môi trường: `PORT`, `DATA_DIR` (mặc định `./data`), `ADMIN_PASSWORD`, `CSDG_URL`, `CSDG_READ_TOKEN`.
+
+### Máy chủ 14.225.37.204
+Chạy bằng systemd `ctx-dieu-phoi` tại `/opt/ctx-dieu-phoi`, cổng 11130. Dữ liệu ở `/opt/ctx-dieu-phoi/data/` (DB + `uploads/`) — **sao lưu thư mục này**, đừng xoá khi deploy.
+
+```bash
+rsync -az --delete --exclude .git --exclude .idea --exclude .claude --exclude data ./ root@14.225.37.204:/opt/ctx-dieu-phoi/
+ssh root@14.225.37.204 systemctl restart ctx-dieu-phoi
+```
+
+## GPS (erp-csdg)
+Thiết bị Winstar đẩy dữ liệu về erp-csdg; CTX đọc lại qua `GET {CSDG_URL}/api/iot/read/devices?codes=…` và `/api/iot/read/track?device=…&hours=…` với `Authorization: Bearer <CSDG_READ_TOKEN>`. Token phải giống `IOT_READ_TOKEN` trong `.env` của csdg. Bản đồ dùng Leaflet (cdnjs) và nền Esri nên cần Internet.
+
+## Ghi chú
+- Không còn chạy trên Vercel (SQLite cần ổ đĩa). Các file Vercel/Upstash đã bỏ.
+- Ảnh/video và bản vẽ xếp xe là file thường (`hinh-anh/`, `Ban-ve-xep-xe-*.html`), không còn nhúng base64 vào `index.html` (14 MB → 52 KB).
+- Không có HTTPS: đặt Caddy/nginx phía trước khi có tên miền.

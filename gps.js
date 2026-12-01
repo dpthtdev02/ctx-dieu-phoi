@@ -41,7 +41,7 @@
     return h < 24 ? `${h} giờ trước` : `${Math.round(h / 24)} ngày trước`;
   }
 
-  const state = { devices: [], mapping: {}, serverNow: Date.now(), offset: 0, selected: null, filter: "", hours: 24, error: "", sourceReady: true, loaded: false };
+  const state = { canEdit: false, devices: [], mapping: {}, serverNow: Date.now(), offset: 0, selected: null, filter: "", hours: 24, error: "", sourceReady: true, loaded: false };
   let map = null, cluster = null, trackLayer = null, timer = null, leafletP = null, mapReady = false;
   const markers = new Map(); // deviceCode -> L.Marker
 
@@ -226,13 +226,13 @@
           <b>${esc(v.name)}</b>
           ${v.alarms.length ? `<span class="gps-alarm">⚠ ${v.alarms.length}</span>` : ""}
           <span class="gps-kind">${KIND_TEXT[v.kind]}</span>
-          <button type="button" class="gps-remove" data-code="${esc(v.d.deviceCode)}" title="Bỏ thiết bị khỏi danh sách" aria-label="Bỏ thiết bị ${esc(v.d.deviceCode)}">×</button>
+          ${state.canEdit ? `<button type="button" class="gps-remove" data-code="${esc(v.d.deviceCode)}" title="Bỏ thiết bị khỏi danh sách" aria-label="Bỏ thiết bị ${esc(v.d.deviceCode)}">×</button>` : ""}
         </div>
         <div class="gps-row-meta">
           <span>${v.xe ? `<code>${esc(v.d.deviceCode)}</code> · ` : ""}${v.at ? ago(v.at, now) : "chưa có bản vị trí"}</span>
           ${v.temp !== null ? `<span>${v.temp}°C</span>` : ""}${v.bat !== null ? `<span>pin ${v.bat}%</span>` : ""}${v.speed ? `<span>${v.speed} km/h</span>` : ""}
         </div>
-        <select class="gps-assign" data-code="${esc(v.d.deviceCode)}" aria-label="Gán thiết bị ${esc(v.d.deviceCode)} cho xe">${xeOptions(v.xe)}</select>
+        ${state.canEdit ? `<select class="gps-assign" data-code="${esc(v.d.deviceCode)}" aria-label="Gán thiết bị ${esc(v.d.deviceCode)} cho xe">${xeOptions(v.xe)}</select>` : ""}
       </div>`).join("") : `<div class="gps-empty">${all.length ? "Không có thiết bị khớp bộ lọc." : "Chưa cấu hình thiết bị nào. Nhập mã thiết bị ở trên rồi bấm Thêm — chỉ thiết bị trong danh sách mới hiện trên bản đồ."}</div>`;
   }
 
@@ -247,16 +247,16 @@
     try {
       const [dev, mp, cfg] = await Promise.all([
         fetch("/api/gps/devices").then(async (r) => {
-          if (!r.ok) { const j = await r.json().catch(() => null); throw new Error(j && j.msg ? j.msg : `HTTP ${r.status}`); }
+          if (!r.ok) { const j = await r.json().catch(() => null); throw new Error(j && (j.error || j.msg) ? (j.error || j.msg) : `HTTP ${r.status}`); }
           return r.json();
         }),
         fetch("/api/gps/mapping").then((r) => r.json()),
         fetch("/api/gps/config").then((r) => r.json()),
       ]);
-      state.devices = dev.devices; state.mapping = mp; state.sourceReady = cfg.sourceReady;
+      state.devices = dev.devices; state.mapping = mp; state.sourceReady = cfg.sourceReady; state.canEdit = !!cfg.canEdit; $("gpsAddForm").hidden = !state.canEdit;
       state.offset = new Date(dev.serverTime).getTime() - Date.now();
       state.loaded = true;
-      setError(cfg.sourceReady ? "" : "Chưa cấu hình nguồn dữ liệu: đặt CSDG_URL và CSDG_READ_TOKEN trong api/_lib/config.js.");
+      setError(cfg.sourceReady ? "" : "Chưa cấu hình nguồn dữ liệu: đặt CSDG_URL và CSDG_READ_TOKEN (biến môi trường hoặc lib/config.js).");
       const focusedSelect = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("gps-assign");
       if (!focusedSelect) renderList(); // đang mở dropdown gán xe thì không vẽ lại kẻo đóng mất
       drawMarkers(first && !state.selected);
@@ -272,7 +272,7 @@
   async function putMapping(next, failMsg) {
     try {
       const r = await fetch("/api/gps/mapping", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(next) });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) { const j = await r.json().catch(() => null); throw new Error((j && j.error) || `HTTP ${r.status}`); }
       state.mapping = await r.json();
       setError("");
     } catch (e) { setError(`${failMsg}: ${e.message}`); return false; }

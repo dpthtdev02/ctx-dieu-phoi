@@ -1,4 +1,0 @@
-# Không cần đưa lên Vercel: server chạy local, dữ liệu local, cấu hình công cụ
-server.js
-data/
-.claude/
